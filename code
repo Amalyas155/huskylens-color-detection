@@ -1,83 +1,91 @@
+#include <Wire.h>
 #include "HUSKYLENS.h"
-#include "SoftwareSerial.h"
 
 HUSKYLENS huskylens;
 
-// HuskyLens connection
-SoftwareSerial huskySerial(2, 3); // RX, TX
 
-// RGB LED pins
-const int redPin = 9;
-const int greenPin = 10;
-const int bluePin = 11;
+const int greenPin = 9;
+const int redPin   = 10;
+const int bluePin  = 11;
+
+// Common Anode
+// LOW = ON
+// HIGH = OFF
+void turnOffAll() {
+  digitalWrite(redPin, HIGH);
+  digitalWrite(greenPin, HIGH);
+  digitalWrite(bluePin, HIGH);
+}
 
 void setup() {
   Serial.begin(9600);
-  huskySerial.begin(9600);
+  Wire.begin();
 
   pinMode(redPin, OUTPUT);
   pinMode(greenPin, OUTPUT);
   pinMode(bluePin, OUTPUT);
 
-  turnOffLED();
+  turnOffAll();
 
-  // Connect to HuskyLens
-  while (!huskylens.begin(huskySerial)) {
-    Serial.println("HuskyLens connection failed!");
+  while (!huskylens.begin(Wire)) {
+    Serial.println("HuskyLens not found!");
     delay(1000);
   }
 
-  Serial.println("HuskyLens connected successfully.");
+  huskylens.writeAlgorithm(ALGORITHM_COLOR_RECOGNITION);
+
+  Serial.println("HuskyLens Ready");
 }
 
 void loop() {
-  // Request data from HuskyLens
+
   if (!huskylens.request()) {
-    turnOffLED();
+    turnOffAll();
+    delay(50);
     return;
   }
 
-  // Check if a learned color is detected
   if (!huskylens.available()) {
-    turnOffLED();
+    turnOffAll();
+    delay(50);
     return;
   }
 
   HUSKYLENSResult result = huskylens.read();
 
-  Serial.print("Detected Color ID: ");
+  Serial.print("Detected ID: ");
   Serial.println(result.ID);
 
-  // ID 1 = Blue
   if (result.ID == 1) {
-    setColor(0, 0, 255);
+    // Blue ON
+    digitalWrite(bluePin, LOW);
+
+    // Others OFF
+    digitalWrite(redPin, HIGH);
+    digitalWrite(greenPin, HIGH);
   }
 
-  // ID 2 = Red
   else if (result.ID == 2) {
-    setColor(255, 0, 0);
+    // Green ON
+    digitalWrite(greenPin, LOW);
+
+    // Others OFF
+    digitalWrite(redPin, HIGH);
+    digitalWrite(bluePin, HIGH);
   }
 
-  // ID 3 = Green
   else if (result.ID == 3) {
-    setColor(0, 255, 0);
+    // Red ON
+    digitalWrite(redPin, LOW);
+
+    // Others OFF
+    digitalWrite(greenPin, HIGH);
+    digitalWrite(bluePin, HIGH);
   }
 
   else {
-    turnOffLED();
+    turnOffAll();
   }
 
-  delay(100);
-}
-
-// Control RGB LED
-void setColor(int redValue, int greenValue, int blueValue) {
-  analogWrite(redPin, redValue);
-  analogWrite(greenPin, greenValue);
-  analogWrite(bluePin, blueValue);
-}
-
-// Turn off RGB LED
-void turnOffLED() {
-  setColor(0, 0, 0);
+  delay(50);
 }
